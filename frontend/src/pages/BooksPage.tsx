@@ -7,36 +7,54 @@ import {
   type BookFilters,
   emptyBookFilters,
 } from '../services/books'
+import { getBookSummary, type BookSummary } from '../services/summary'
 import { useGenres } from '../hooks/useGenres'
 import { BookCard } from '../components/BookCard.tsx'
 
 type BooksPageProps = {
   books: Book[]
-  onApplyFilters: (filters: BookFilters) => void //7
+  onApplyFilters: (filters: BookFilters) => void
 }
 
 export function BooksPage({ books, onApplyFilters }: BooksPageProps) {
-  //7
   const [filters, setFilters] = useState<BookFilters>(emptyBookFilters)
   const [appliedFilters, setAppliedFilters] =
     useState<BookFilters>(emptyBookFilters)
+
+  const [summary, setSummary] = useState<BookSummary | null>(null)
+  const [summaryStatus, setSummaryStatus] = useState<
+    'idle' | 'loading' | 'success' | 'error'
+  >('idle')
+
   const { load } = useGenres()
 
-  //7
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setAppliedFilters(filters)
     onApplyFilters(filters)
   }
 
-  //7
   function handleReset() {
     setFilters(emptyBookFilters)
     setAppliedFilters(emptyBookFilters)
     onApplyFilters(emptyBookFilters)
   }
 
-  //7
+  async function handleSummary() {
+    setSummary(null)
+    setSummaryStatus('loading')
+
+    try {
+      const result = await getBookSummary(books)
+      setSummary(result)
+      setSummaryStatus('success')
+    } catch (error) {
+      console.error('Ошибка получения сводки:', error)
+      setSummary(null)
+      setSummaryStatus('error')
+    }
+  }
+
   const hasFilters =
     appliedFilters.query.trim() !== '' || appliedFilters.genreId !== ''
 
@@ -49,10 +67,37 @@ export function BooksPage({ books, onApplyFilters }: BooksPageProps) {
         <Link to="/books/new">Добавить книгу</Link>
       </p>
 
-      {/*7*/}
+      <section>
+        <h2>Сводка по книгам</h2>
+
+        <button
+          type="button"
+          onClick={handleSummary}
+          disabled={summaryStatus === 'loading'}
+        >
+          {summaryStatus === 'loading'
+            ? 'Вычисляем...'
+            : 'Рассчитать сводку'}
+        </button>
+
+        {summaryStatus === 'error' && (
+          <p>Не удалось получить сводку. Проверь работу backend.</p>
+        )}
+
+        {summaryStatus === 'success' && summary && (
+          <div>
+            <p>Прочитано: {summary.read}</p>
+            <p>Читаю: {summary.reading}</p>
+            <p>В планах: {summary.planned}</p>
+          </div>
+        )}
+      </section>
+
       <form onSubmit={handleSubmit}>
         <div className="form-group">
-          <label htmlFor="book-search">Поиск по названию или автору</label>
+          <label htmlFor="book-search">
+            Поиск по названию или автору
+          </label>
           <input
             id="book-search"
             type="text"
@@ -86,12 +131,12 @@ export function BooksPage({ books, onApplyFilters }: BooksPageProps) {
         </div>
 
         <button type="submit">Применить фильтры</button>
+
         <button type="button" onClick={handleReset}>
           Сбросить фильтры
         </button>
       </form>
 
-      {/*7*/}
       {books.length === 0 ? (
         hasFilters ? (
           <p>По заданным параметрам книги не найдены.</p>

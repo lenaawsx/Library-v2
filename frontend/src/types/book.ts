@@ -12,6 +12,5 @@ export type Book = {
   note: string
 }
 
-// 3
 //7
 export type BookDraft = Omit<Book, 'id' | 'genreName'>
