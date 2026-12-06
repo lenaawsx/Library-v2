@@ -1,7 +1,7 @@
 
 import type { Book } from '../types/book'
-
-const API_URL = 'http://localhost:3000'
+import { supabase } from '../lib/supabase'
+import { apiFetch } from './api'
 
 export type BookSummary = {
   read: number
@@ -10,23 +10,19 @@ export type BookSummary = {
 }
 
 export async function getBookSummary(
-  books: Book[],
+  _books?: Book[],
 ): Promise<BookSummary> {
-  const response = await fetch(`${API_URL}/api/summary/books`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      items: books.map((book) => ({
-        status: book.status,
-      })),
-    }),
-  })
+  const { data, error } = await supabase.auth.getSession()
 
-  if (!response.ok) {
-    throw new Error('Не удалось получить сводку')
+  if (error || !data.session) {
+    throw new Error('Для просмотра статистики необходимо войти')
   }
 
-  return response.json() as Promise<BookSummary>
+  return apiFetch<BookSummary>(
+    '/api/summary',
+    data.session.access_token,
+    {
+      method: 'GET',
+    },
+  )
 }

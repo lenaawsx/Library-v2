@@ -1,18 +1,28 @@
 
+import { calculateBookSummary } from './summary.js'
+import 'dotenv/config'
 import express, { type ErrorRequestHandler } from 'express'
 import cors from 'cors'
-import { calculateBookSummary, type SummaryBook } from './summary.js'
+import { createUserClient } from './supabase.js'
+import { requireUser } from './auth.js'
+import {
+  parseCreateBook,
+  ValidationError,
+} from './validation.js'
 
 const app = express()
 const port = Number(process.env.PORT ?? 3000)
+
 const frontendOrigin =
   process.env.FRONTEND_ORIGIN ?? 'http://localhost:5173'
 
-app.use(cors({
-  origin: frontendOrigin,
-  methods: ['GET', 'POST'],
-  allowedHeaders: ['Content-Type'],
-}))
+app.use(
+  cors({
+    origin: frontendOrigin,
+    methods: ['GET', 'POST'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+  }),
+)
 
 app.use(express.json({ limit: '100kb' }))
 
@@ -20,49 +30,90 @@ app.get('/api/health', (_request, response) => {
   response.status(200).json({ status: 'ok' })
 })
 
-app.post('/api/summary/:kind', (request, response) => {
-  if (request.params.kind !== 'books') {
-    response.status(404).json({ error: 'Not found' })
-    return
+// Создание книги через Backend
+app.post('/api/books', requireUser, async (request, response, next) => {
+  try {
+    const input = parseCreateBook(request.body)
+
+    const { token } = response.locals.auth
+    const supabase = createUserClient(token)
+
+    const { data, error } = await supabase
+      .from('books')
+      .insert({
+        title: input.title,
+        author: input.author,
+        genre_id: input.genreId,
+        status: input.status,
+        rating: input.rating,
+        note: input.note,
+      })
+      .select('id, title, author, genre_id, status, rating, note')
+      .single()
+
+    if (error) {
+      throw new Error(error.message)
+    }
+
+    response.status(201).json({ data })
+  } catch (error) {
+    next(error)
   }
-
-  const body: unknown = request.body
-
-  if (
-    typeof body !== 'object' ||
-    body === null ||
-    !('items' in body) ||
-    !Array.isArray(body.items)
-  ) {
-    response.status(400).json({ error: 'Invalid request body' })
-    return
-  }
-
-  const items: unknown[] = body.items
-
-  const validItems = items.every((item): item is SummaryBook => {
-    return (
-      typeof item === 'object' &&
-      item !== null &&
-      'status' in item &&
-      (item.status === 'planned' ||
-        item.status === 'reading' ||
-        item.status === 'read')
-    )
-  })
-
-  if (!validItems) {
-    response.status(400).json({ error: 'Invalid book status' })
-    return
-  }
-
-  response.status(200).json(calculateBookSummary(items))
 })
 
+// Обработка неизвестных маршрутов
+// Статистика книг пользователя
+app.get('/api/summary', requireUser, async (_request, response, next) => {
+  try {
+    const { token } = response.locals.auth
+    const supabase = createUserClient(token)
+
+    const allBooks: { status: 'planned' | 'reading' | 'read' }[] = []
+    let from = 0
+    const pageSize = 500
+
+    while (true) {
+      const { data, error } = await supabase
+        .from('books')
+        .select('status')
+        .range(from, from + pageSize - 1)
+
+      if (error) {
+        throw new Error(error.message)
+      }
+
+      if (!data || data.length === 0) {
+        break
+      }
+
+      allBooks.push(
+        ...data as { status: 'planned' | 'reading' | 'read' }[],
+      )
+
+      if (data.length < pageSize) {
+        break
+      }
+
+      from += pageSize
+    }
+
+    response.status(200).json({
+      data: calculateBookSummary(allBooks),
+    })
+  } catch (error) {
+    next(error)
+  }
+})
 app.use((_request, response) => {
-  response.status(404).json({ error: 'Not found' })
+  response.status(404).json({
+    error: {
+      code: 'NOT_FOUND',
+      message: 'Маршрут не найден',
+    },
+  })
 })
 
+// Общая обработка ошибок
 const errorHandler: ErrorRequestHandler = (
   error,
   _request,
@@ -70,14 +121,32 @@ const errorHandler: ErrorRequestHandler = (
   _next,
 ) => {
   if (error instanceof SyntaxError && 'body' in error) {
-    response.status(400).json({ error: 'Invalid JSON' })
+    response.status(400).json({
+      error: {
+        code: 'INVALID_JSON',
+        message: 'Некорректный JSON',
+      },
+    })
+    return
+  }
+
+  if (error instanceof ValidationError) {
+    response.status(400).json({
+      error: {
+        code: 'VALIDATION_ERROR',
+        message: error.message,
+      },
+    })
     return
   }
 
   console.error('Server error:', error)
 
   response.status(500).json({
-    error: 'Internal server error',
+    error: {
+      code: 'INTERNAL_ERROR',
+      message: 'Внутренняя ошибка сервера',
+    },
   })
 }
 

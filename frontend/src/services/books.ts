@@ -1,6 +1,7 @@
 
 import type { Book, BookDraft } from '../types/book'
 import { supabase } from '../lib/supabase'
+import { apiFetch } from './api'
 
 //7
 export type BookFilters = {
@@ -13,6 +14,7 @@ export const emptyBookFilters: BookFilters = {
   query: '',
   genreId: '',
 }
+
 //7
 type BookRow = {
   id: string
@@ -25,7 +27,7 @@ type BookRow = {
   genres: {
     id: string
     name: string
-  } | null //7
+  } | null
 }
 
 //7
@@ -86,26 +88,33 @@ export async function getBooks(
   return (data as unknown as BookRow[]).map(mapBook)
 }
 
-// Добавление книги
-export async function createBook(draft: BookDraft): Promise<string> {
-  const { data, error } = await supabase
-    .from('books')
-    .insert({
-      title: draft.title,
-      author: draft.author,
-      genre_id: draft.genre,
-      status: draft.status,
-      rating: draft.rating,
-      note: draft.note,
-    })
-    .select('id')
-    .single()
+// Добавление книги через Node API
+export async function createBook(
+  draft: BookDraft,
+): Promise<string> {
+  const { data, error } = await supabase.auth.getSession()
 
-  if (error) {
-    throw new Error(`Не удалось добавить книгу: ${error.message}`)
+  if (error || !data.session) {
+    throw new Error('Для добавления книги необходимо войти')
   }
 
-  return data.id
+  const result = await apiFetch<{ id: string }>(
+    '/api/books',
+    data.session.access_token,
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        title: draft.title,
+        author: draft.author,
+        genreId: draft.genre,
+        status: draft.status,
+        rating: draft.rating,
+        note: draft.note,
+      }),
+    },
+  )
+
+  return result.id
 }
 
 // Редактирование книги

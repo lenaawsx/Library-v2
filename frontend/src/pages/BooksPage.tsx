@@ -20,7 +20,7 @@ export function BooksPage({ books, onApplyFilters }: BooksPageProps) {
   const [filters, setFilters] = useState<BookFilters>(emptyBookFilters)
   const [appliedFilters, setAppliedFilters] =
     useState<BookFilters>(emptyBookFilters)
-
+// 8
   const [summary, setSummary] = useState<BookSummary | null>(null)
   const [summaryStatus, setSummaryStatus] = useState<
     'idle' | 'loading' | 'success' | 'error'
@@ -39,7 +39,7 @@ export function BooksPage({ books, onApplyFilters }: BooksPageProps) {
     setAppliedFilters(emptyBookFilters)
     onApplyFilters(emptyBookFilters)
   }
-
+  //функция расч
   async function handleSummary() {
     setSummary(null)
     setSummaryStatus('loading')
