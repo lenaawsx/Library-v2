@@ -18,7 +18,7 @@ export class ApiError extends Error {
     this.code = body?.code ?? 'UNKNOWN_ERROR'
   }
 }
-
+//1.9 ОБЩАЯ ФУНКЦИЯ
 export async function apiFetch<T>(
   path: string,
   accessToken: string,

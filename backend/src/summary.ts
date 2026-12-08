@@ -1,3 +1,4 @@
+
 export type SummaryBook = {
   status: 'planned' | 'reading' | 'read'
 }

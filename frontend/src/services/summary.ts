@@ -1,5 +1,4 @@
 
-import type { Book } from '../types/book'
 import { supabase } from '../lib/supabase'
 import { apiFetch } from './api'
 
@@ -10,7 +9,8 @@ export type BookSummary = {
 }
 
 export async function getBookSummary(
-  _books?: Book[],
+  from: string,
+  to: string,
 ): Promise<BookSummary> {
   const { data, error } = await supabase.auth.getSession()
 
@@ -19,7 +19,7 @@ export async function getBookSummary(
   }
 
   return apiFetch<BookSummary>(
-    '/api/summary',
+    `/api/summary?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
     data.session.access_token,
     {
       method: 'GET',

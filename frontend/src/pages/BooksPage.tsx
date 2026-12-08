@@ -20,8 +20,12 @@ export function BooksPage({ books, onApplyFilters }: BooksPageProps) {
   const [filters, setFilters] = useState<BookFilters>(emptyBookFilters)
   const [appliedFilters, setAppliedFilters] =
     useState<BookFilters>(emptyBookFilters)
-// 8
+
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+
   const [summary, setSummary] = useState<BookSummary | null>(null)
+  const [summaryError, setSummaryError] = useState('')
   const [summaryStatus, setSummaryStatus] = useState<
     'idle' | 'loading' | 'success' | 'error'
   >('idle')
@@ -39,17 +43,40 @@ export function BooksPage({ books, onApplyFilters }: BooksPageProps) {
     setAppliedFilters(emptyBookFilters)
     onApplyFilters(emptyBookFilters)
   }
-  //функция расч
+
   async function handleSummary() {
+    if (!from || !to) {
+      setSummaryError('Выбери начальную и конечную даты.')
+      setSummary(null)
+      setSummaryStatus('error')
+      return
+    }
+
+    if (from > to) {
+      setSummaryError('Начальная дата не может быть позже конечной.')
+      setSummary(null)
+      setSummaryStatus('error')
+      return
+    }
+
     setSummary(null)
+    setSummaryError('')
     setSummaryStatus('loading')
 
     try {
-      const result = await getBookSummary(books)
+      const result = await getBookSummary(from, to)
+
       setSummary(result)
       setSummaryStatus('success')
     } catch (error) {
       console.error('Ошибка получения сводки:', error)
+
+      setSummaryError(
+        error instanceof Error
+          ? error.message
+          : 'Неизвестная ошибка получения сводки',
+      )
+
       setSummary(null)
       setSummaryStatus('error')
     }
@@ -70,6 +97,27 @@ export function BooksPage({ books, onApplyFilters }: BooksPageProps) {
       <section>
         <h2>Сводка по книгам</h2>
 
+        <div className="form-group">
+          <label htmlFor="summary-from">Начальная дата</label>
+          <input
+            id="summary-from"
+            type="date"
+            value={from}
+            onChange={(e) => setFrom(e.target.value)}
+          />
+        </div>
+
+        <div className="form-group">
+          <label htmlFor="summary-to">Конечная дата</label>
+          <input
+            id="summary-to"
+            type="date"
+            value={to}
+            min={from || undefined}
+            onChange={(e) => setTo(e.target.value)}
+          />
+        </div>
+
         <button
           type="button"
           onClick={handleSummary}
@@ -81,7 +129,9 @@ export function BooksPage({ books, onApplyFilters }: BooksPageProps) {
         </button>
 
         {summaryStatus === 'error' && (
-          <p>Не удалось получить сводку. Проверь работу backend.</p>
+          <p style={{ color: 'red' }}>
+            Ошибка: {summaryError}
+          </p>
         )}
 
         {summaryStatus === 'success' && summary && (

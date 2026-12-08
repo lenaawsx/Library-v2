@@ -78,7 +78,7 @@ export async function getBooks(
   if (filters.genreId) {
     request = request.eq('genre_id', filters.genreId)
   }
-
+//9
   const { data, error } = await request
 
   if (error) {

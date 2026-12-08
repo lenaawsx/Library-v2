@@ -2,6 +2,7 @@
 import type { RequestHandler } from 'express'
 import type { ParamsDictionary } from 'express-serve-static-core'
 import type { ParsedQs } from 'qs'
+
 import { authClient } from './supabase.js'
 
 export type AuthLocals = {
@@ -22,7 +23,10 @@ export const requireUser: RequestHandler<
 
   if (!header?.startsWith('Bearer ')) {
     response.status(401).json({
-      error: 'Требуется вход',
+      error: {
+        code: 'UNAUTHORIZED',
+        message: 'Требуется вход',
+      },
     })
     return
   }
@@ -31,30 +35,43 @@ export const requireUser: RequestHandler<
 
   if (!token) {
     response.status(401).json({
-      error: 'Требуется вход',
+      error: {
+        code: 'UNAUTHORIZED',
+        message: 'Требуется вход',
+      },
     })
     return
   }
 
   try {
+    // Проверяем токен через Supabase Auth
     const { data, error } = await authClient.auth.getUser(token)
 
     if (error || !data.user) {
       response.status(401).json({
-        error: 'Сессия недействительна',
+        error: {
+          code: 'UNAUTHORIZED',
+          message: 'Сессия недействительна',
+        },
       })
       return
     }
 
+    // Сохраняем данные проверенного пользователя
     response.locals.auth = {
       token,
       userId: data.user.id,
     }
 
     next()
-  } catch {
+  } catch (error) {
+    console.error('Ошибка проверки сессии:', error)
+
     response.status(401).json({
-      error: 'Сессия недействительна',
+      error: {
+        code: 'UNAUTHORIZED',
+        message: 'Сессия недействительна',
+      },
     })
   }
 }
